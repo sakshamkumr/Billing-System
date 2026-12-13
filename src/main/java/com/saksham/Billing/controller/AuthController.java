@@ -28,7 +28,6 @@ import java.util.Map;
 @CrossOrigin
 public class AuthController {
 
-    private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final AppUserDetailsService appUserDetailsService;
     private final JwtUtil jwtUtil;
@@ -51,7 +50,7 @@ public class AuthController {
         try{
             authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, password));
         }catch (DisabledException e){
-            throw new Exception("User Disabled");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User account is disabled");
         }catch (BadCredentialsException e){
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid Email or Password");
         }
@@ -59,8 +58,4 @@ public class AuthController {
     }
 
 
-    @PostMapping("/encode")
-    public String encodePassword(@RequestBody Map<String, String> request) {
-        return passwordEncoder.encode(request.get("password"));
-    }
 }
