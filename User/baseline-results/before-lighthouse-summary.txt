@@ -1,0 +1,6 @@
+Performance score median 87.00
+FCP ms            median 2989.30
+LCP ms            median 3320.82
+TBT ms            median 0.00
+CLS               median 0.00
+Transfer KB       median 335.96

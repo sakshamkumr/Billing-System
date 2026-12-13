@@ -1,0 +1,140 @@
+
+BILLING SYSTEM - FRONTEND NETWORK BASELINE
+==========================================
+
+Date: 12 December 2026
+Environment: Production Vite Preview
+Frontend URL: http://localhost:4173
+Backend URL: http://localhost:8080/api/v1.0
+Browser: Google Chrome Incognito
+Network throttling: No throttling
+
+--------------------------------------------------
+1. ORDERS PAGE
+--------------------------------------------------
+
+Page: /orders
+API endpoint: /orders/latest
+HTTP Status: 200 OK
+
+Transferred Size: 23,730 KB
+Request Duration: 21.19 seconds
+
+Timing Breakdown:
+- Queueing: 13.21 ms
+- Stalled: 0.22 ms
+- Request sent: 79 microseconds
+- Waiting for server response (TTFB): 20.77 seconds
+- Content download: 416.97 ms
+- Total duration (Timing tab): 21.20 seconds
+
+Other API requests:
+
+Categories:
+- HTTP Status: 200
+- Transferred Size: 5.1 KB
+- Duration: 85 ms
+
+Items:
+- HTTP Status: 200
+- Transferred Size: 149 KB
+- Duration: 66 ms
+
+Page loading observations:
+- DOMContentLoaded: 527 ms
+- Load event: 5 seconds
+- Total transferred: 23,885 KB
+- Total resources: 23,860 KB
+
+Finding:
+The latest orders request is the major observed
+bottleneck. Most of its duration is spent waiting
+for the backend response.
+
+--------------------------------------------------
+2. DASHBOARD PAGE
+--------------------------------------------------
+
+Page: /dashboard
+API endpoint: /dashboard
+HTTP Status: 200
+
+Timing Breakdown:
+- Queueing: 4.37 ms
+- Stalled: 0.21 ms
+- Request sent: 0.12 ms
+- Waiting for server response: 83.37 ms
+- Content download: 0.81 ms
+- Total duration: 88.89 ms
+
+Other observations:
+- Three Fetch/XHR requests visible.
+- Approximately 157 KB transferred across
+  the three requests.
+
+Finding:
+The observed dashboard API request completed
+quickly compared with the Orders API.
+
+--------------------------------------------------
+3. EXPLORE PAGE
+--------------------------------------------------
+
+Page: /explore
+
+API endpoint: /categories
+HTTP Status: 200
+
+Timing Breakdown:
+- Queueing: 3.38 ms
+- Stalled: 0.37 ms
+- Request sent: 84 microseconds
+- Waiting for server response: 42.24 ms
+- Content download: 0.67 ms
+- Total duration: 46.75 ms
+
+Other observations:
+- Two Fetch/XHR requests visible.
+- Approximately 154 KB transferred.
+- Item catalogue displays 505 items.
+
+Finding:
+The observed categories API request completed
+quickly.
+
+Items API:
+- HTTP Status: 200
+- Total duration: 37.91 ms
+- Queueing: 1.93 ms
+- Stalled: 0.14 ms
+- Request sent: 0.084 ms
+- Waiting for server response: 32.49 ms
+- Content download: 3.26 ms
+- Items returned: 505
+
+--------------------------------------------------
+4. OVERALL OBSERVATION
+--------------------------------------------------
+
+The Orders API is significantly slower than the
+observed Dashboard and Explore API requests.
+
+Primary observed bottleneck:
+- Large latest-orders response.
+- Approximately 23.7 MB transferred.
+- Approximately 21.2 seconds request duration.
+- Approximately 20.77 seconds waiting for server response.
+
+Potential areas for future investigation:
+- Database query execution.
+- Hibernate entity loading.
+- Response serialization.
+- Large JSON payload.
+- Pagination and DTO projections.
+
+IMPORTANT:
+These are BEFORE-OPTIMIZATION measurements.
+No performance optimization has been applied
+as part of this baseline measurement.
+
+

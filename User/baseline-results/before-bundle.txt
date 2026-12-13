@@ -1,0 +1,15 @@
+JS   raw: 381.3 KB  gzip: 120.4 KB
+CSS  raw: 318.2 KB  gzip: 46.5 KB
+Images/fonts raw: 2705.2 KB
+Total dist: 3405.1 KB
+JS files: 1
+
+Largest files:
+   1065.2 KB  dist\assets\DashBoardill-D8SYP1jl.png
+    958.7 KB  dist\assets\Sales-4Thgu4p8.png
+    381.3 KB  dist\assets\index-UIfzF60m.js
+    318.2 KB  dist\assets\index-CVp9PSLk.css
+    176.1 KB  dist\assets\bootstrap-icons-BeopsB42.woff
+    134.1 KB  dist\assets\login--5-ep8LX.jpg
+    130.9 KB  dist\assets\bootstrap-icons-mSm7cUeB.woff2
+    126.8 KB  dist\assets\Device-CDxJIeBY.avif
