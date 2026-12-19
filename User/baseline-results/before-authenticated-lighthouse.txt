@@ -1,0 +1,76 @@
+DASHBOARD LIGHTHOUSE - MOBILE
+URL: http://localhost:4173/dashboard
+
+Performance Score: 73
+FCP: 2.2 seconds
+LCP: 15.4 seconds
+TBT: 10 ms
+CLS: 0
+Speed Index: 2.2 seconds
+
+Insights:
+1. Improve image delivery - estimated savings 2,000 KiB
+2. Render-blocking requests - estimated savings 750 ms
+
+
+
+EXPLORE LIGHTHOUSE - MOBILE
+URL: http://localhost:4173/explore
+
+Performance Score: 72
+FCP: 3.3 seconds
+LCP: 5.7 seconds
+TBT: 0 ms
+CLS: 0.06
+Speed Index: 3.3 seconds
+
+
+
+
+
+
+ORDERS LIGHTHOUSE - MOBILE
+URL: http://localhost:4173/orders
+
+Performance Score: 33
+FCP: 2.1 seconds
+LCP: 124.7 seconds
+TBT: 32,290 ms
+CLS: 0
+Speed Index: 45.0 seconds
+
+Observation:
+Very high LCP and Total Blocking Time.
+The page loads a large orders response and appears
+to experience substantial main-thread processing.
+
+
+
+
+
+ORDERS LIGHTHOUSE - MOBILE
+URL: http://localhost:4173/orders
+
+Measurement condition:
+All orders finished loading before Lighthouse run.
+
+Primary baseline (second run):
+Performance Score: 33
+FCP: 2.2 seconds
+LCP: 124.9 seconds
+TBT: 29,810 ms
+CLS: 0
+Speed Index: 44.2 seconds
+
+Repeat run (first run):
+Performance Score: 33
+FCP: 2.1 seconds
+LCP: 124.7 seconds
+TBT: 32,290 ms
+CLS: 0
+Speed Index: 45.0 seconds
+
+Observation:
+Both runs show consistently poor performance.
+Large API response and substantial main-thread
+blocking are potential contributing factors.

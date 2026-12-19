@@ -1,0 +1,142 @@
+# FRONTEND NETWORK BASELINE — BEFORE OPTIMIZATION
+
+Date: 12 December 2026
+
+Frontend: React + Vite 6.3.5
+Backend: Spring Boot 3.5.0
+Browser: Google Chrome
+Environment: Production preview (localhost:4173)
+Database: billing_system
+Dataset: Approximately 50,000 orders and 500 items
+
+Measurements collected using Chrome DevTools → Network → Fetch/XHR.
+
+---
+
+## 1. Dashboard Page
+
+API endpoint:
+GET /dashboard
+
+HTTP status: 200 OK
+
+Request timing:
+- Total duration: 88.89 ms
+- Queueing: 4.37 ms
+- Stalled: 0.21 ms
+- Request sent: 0.12 ms
+- Waiting for server response (TTFB): 83.37 ms
+- Content download: 0.81 ms
+
+Page-level Network information:
+- Fetch/XHR requests: 3
+- Approximate total transferred: 157 KB
+
+Observation:
+The dashboard API responded in approximately 89 ms. Most of the request duration was spent waiting for the server response.
+
+---
+
+## 2. Explore Page
+
+API endpoint 1:
+GET /categories
+
+HTTP status: 200 OK
+
+Request timing:
+- Total duration: 46.75 ms
+- Queueing: 3.38 ms
+- Stalled: 0.37 ms
+- Request sent: 0.084 ms
+- Waiting for server response (TTFB): 42.24 ms
+- Content download: 0.67 ms
+
+API endpoint 2:
+GET /items
+
+HTTP status: 200 OK
+
+Request timing:
+- Total duration: 37.91 ms
+- Queueing: 1.93 ms
+- Stalled: 0.14 ms
+- Request sent: 0.084 ms
+- Waiting for server response (TTFB): 32.49 ms
+- Content download: 3.26 ms
+
+Additional information:
+- Items returned: 505
+- Fetch/XHR requests: 2
+- Approximate total transferred: 154 KB
+
+Observation:
+Both API requests completed successfully. The items API returned 505 records. These are individual request timings; 154 KB represents the approximate combined page-level transferred data.
+
+---
+
+## 3. Orders Page
+
+API endpoint:
+GET /orders/latest
+
+HTTP status: 200 OK
+
+Request timing:
+- Total duration: approximately 21.20 seconds
+- Queueing: 13.21 ms
+- Stalled: 0.22 ms
+- Request sent: 0.079 ms
+- Waiting for server response (TTFB): 20.77 seconds
+- Content download: 416.97 ms
+
+Response information:
+- Approximate transferred size: 23,730 KB (approximately 23.17 MiB)
+- Other requests:
+  - Categories: approximately 5.1 KB
+  - Items: approximately 149 KB
+
+Page-level Network information:
+- Total transferred: approximately 23,885 KB
+- Total resources: approximately 23,860 KB
+- DOMContentLoaded: 527 ms
+- Load event: approximately 5 seconds
+
+Observation:
+The latest-orders API response is significantly larger and slower than the other measured API requests.
+
+Approximately 20.77 seconds were spent waiting for the server response, compared with approximately 417 ms for content download.
+
+This indicates that server-side processing and response generation are important areas to investigate. The exact cause has not yet been isolated.
+
+---
+
+## 4. Consolidated Network Measurements
+
+| Page / API | Duration | Approx. transferred size |
+|---|---:|---:|
+| Dashboard API | 88.89 ms | Included in page aggregate |
+| Explore - Categories API | 46.75 ms | 5.1 KB |
+| Explore - Items API | 37.91 ms | 149 KB |
+| Orders - Latest API | 21.20 sec | 23,730 KB |
+
+Page-level transferred sizes:
+- Dashboard: approximately 157 KB
+- Explore: approximately 154 KB
+- Orders: approximately 23,885 KB
+
+---
+
+## 5. Baseline Findings
+
+1. Dashboard API response time was approximately 89 ms.
+2. Explore API requests completed in under 50 ms each.
+3. The latest-orders endpoint returned approximately 23.17 MiB of transferred data.
+4. The latest-orders request spent approximately 20.77 seconds waiting for the server response.
+5. The Orders page is the most significant performance concern among the three measured pages.
+6. Pagination, response payload reduction, database query optimization, and backend processing should be investigated during later optimization stages.
+
+IMPORTANT:
+These are original before-optimization measurements. No performance optimizations are included in this evidence file.
+
+Page-level transferred sizes are aggregate values and should not be confused with individual API response sizes.

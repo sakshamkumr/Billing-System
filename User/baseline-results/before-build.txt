@@ -1,0 +1,26 @@
+
+> user@0.0.0 build
+> vite build
+
+[36mvite v6.3.5 [32mbuilding for production...[36m[39m
+transforming...
+
+/assets/background.jpg referenced in /assets/background.jpg didn't resolve at build time, it will remain unchanged to be resolved at runtime
+
+/assets/pattern.png referenced in /assets/pattern.png didn't resolve at build time, it will remain unchanged to be resolved at runtime
+[32m✓[39m 159 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                             [39m[1m[2m    0.46 kB[22m[1m[22m[2m │ gzip:   0.30 kB[22m
+[2mdist/[22m[32massets/Profile-vNKs_gYW.png            [39m[1m[2m   17.88 kB[22m[1m[22m
+[2mdist/[22m[32massets/Logo-i0ylB6kz.jpg               [39m[1m[2m   25.60 kB[22m[1m[22m
+[2mdist/[22m[32massets/UploadImg-D6qz5_rM.jpg          [39m[1m[2m   72.59 kB[22m[1m[22m
+[2mdist/[22m[32massets/Device-CDxJIeBY.avif            [39m[1m[2m  129.87 kB[22m[1m[22m
+[2mdist/[22m[32massets/bootstrap-icons-mSm7cUeB.woff2  [39m[1m[2m  134.04 kB[22m[1m[22m
+[2mdist/[22m[32massets/login--5-ep8LX.jpg              [39m[1m[2m  137.37 kB[22m[1m[22m
+[2mdist/[22m[32massets/bootstrap-icons-BeopsB42.woff   [39m[1m[2m  180.29 kB[22m[1m[22m
+[2mdist/[22m[32massets/Sales-4Thgu4p8.png              [39m[1m[2m  981.73 kB[22m[1m[22m
+[2mdist/[22m[32massets/DashBoardill-D8SYP1jl.png       [39m[1m[2m1,090.80 kB[22m[1m[22m
+[2mdist/[22m[35massets/index-CVp9PSLk.css              [39m[1m[2m  325.80 kB[22m[1m[22m[2m │ gzip:  47.66 kB[22m
+[2mdist/[22m[36massets/index-UIfzF60m.js               [39m[1m[2m  390.42 kB[22m[1m[22m[2m │ gzip: 123.33 kB[22m
+[32m✓ built in 2.44s[39m
