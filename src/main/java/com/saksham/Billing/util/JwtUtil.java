@@ -3,6 +3,7 @@ package com.saksham.Billing.util;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
@@ -16,6 +17,19 @@ public class JwtUtil {
 
     @Value("${jwt.secret.key}")
     private String SECRET_KEY;
+
+    // Fail at startup (not on the first login) if the secret is missing or too weak
+    @PostConstruct
+    void validateSecret() {
+        if (SECRET_KEY == null || SECRET_KEY.isBlank()) {
+            throw new IllegalStateException(
+                    "jwt.secret.key is empty. Set the jwtSecret environment variable (Base64 text made from at least 32 random bytes).");
+        }
+        if (SECRET_KEY.trim().length() < 43) {
+            throw new IllegalStateException(
+                    "jwt.secret.key is too short. Use Base64 text made from at least 32 random bytes (43+ characters).");
+        }
+    }
 
     public String generateToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();

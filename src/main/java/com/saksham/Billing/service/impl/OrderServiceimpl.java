@@ -5,10 +5,17 @@ import com.saksham.Billing.entity.OrderItemEntity;
 import com.saksham.Billing.io.*;
 import com.saksham.Billing.repository.OrderEntityRepository;
 import com.saksham.Billing.service.OrderService;
+import com.saksham.Billing.util.RazorpaySignatureVerifier;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 
 import java.time.LocalDate;
@@ -18,7 +25,12 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class OrderServiceimpl implements OrderService {
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final OrderEntityRepository orderEntityRepository;
+
+    @Value("${razorpay.key.secret}")
+    private String razorpayKeySecret;
 
     @Override
     public OrderResponse createOrder(OrderRequest request) {
@@ -89,7 +101,7 @@ public class OrderServiceimpl implements OrderService {
     @Override
     public void deleteOrder(String orderId) {
         OrderEntity existingOrder = orderEntityRepository.findByOrderId(orderId)
-                .orElseThrow(()->new RuntimeException("Order not found"));
+                .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
 
         orderEntityRepository.delete(existingOrder);
     }
@@ -103,14 +115,65 @@ public class OrderServiceimpl implements OrderService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public PageResponse<OrderResponse> getOrders(int page, int size, String search) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        // 'id' is a tie-breaker so orders with the same timestamp never repeat or vanish between pages
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+
+        Page<OrderEntity> result;
+        if (search == null || search.isBlank()) {
+            result = orderEntityRepository.findAll(pageable);
+        } else {
+            result = orderEntityRepository.search("%" + search.trim().toLowerCase() + "%", pageable);
+        }
+
+        return PageResponse.<OrderResponse>builder()
+                .content(result.getContent().stream()
+                        .map(this::convertToResponse)
+                        .collect(Collectors.toList()))
+                .page(result.getNumber())
+                .size(result.getSize())
+                .totalElements(result.getTotalElements())
+                .totalPages(result.getTotalPages())
+                .first(result.isFirst())
+                .last(result.isLast())
+                .build();
+    }
+
+    @Override
+    @Transactional
     public OrderResponse verifyPayment(PaymentVerificationRequest request) {
         OrderEntity existingOrder = orderEntityRepository.findByOrderId(request.getOrderId())
-                .orElseThrow(()->new RuntimeException("Order not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
 
-        if(!verifyRazorpaySignature(request.getRazorpayOrderId(),request.getRazorpayPaymentId(),request.getRazorpaySignature())){
-            throw new RuntimeException("IPayment Verification Failed");
-        }
         PaymentDetails paymentDetails = existingOrder.getPaymentDetails();
+
+        // Already paid: the same payment may be confirmed again (safe retry); anything else is refused
+        if (paymentDetails != null && paymentDetails.getStatus() == PaymentDetails.PaymentStatus.COMPLETED) {
+            if (request.getRazorpayPaymentId() != null
+                    && request.getRazorpayPaymentId().equals(paymentDetails.getRazorpayPaymentId())) {
+                return convertToResponse(existingOrder);
+            }
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is already paid");
+        }
+
+        // Only Razorpay (and this server) can produce a valid signature, so a forged one is rejected here
+        if (!RazorpaySignatureVerifier.isValid(request.getRazorpayOrderId(), request.getRazorpayPaymentId(),
+                request.getRazorpaySignature(), razorpayKeySecret)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment verification failed");
+        }
+
+        // One real payment must never be used to mark two different orders as paid
+        if (orderEntityRepository.existsByPaymentDetails_RazorpayPaymentId(request.getRazorpayPaymentId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This payment was already used for another order");
+        }
+
+        if (paymentDetails == null) {
+            paymentDetails = new PaymentDetails();
+            existingOrder.setPaymentDetails(paymentDetails);
+        }
         paymentDetails.setRazorpayOrderId(request.getRazorpayOrderId());
         paymentDetails.setRazorpayPaymentId(request.getRazorpayPaymentId());
         paymentDetails.setRazorpaySignature(request.getRazorpaySignature());
@@ -136,10 +199,5 @@ public class OrderServiceimpl implements OrderService {
                 .stream()
                 .map(orderEntity -> convertToResponse(orderEntity)) // balanced parentheses
                 .collect(Collectors.toList());
-    }
-
-
-    private boolean verifyRazorpaySignature(String razorpayOrderId, String razorpayPaymentId, String razorpaySignature) {
-        return true;
     }
 }
