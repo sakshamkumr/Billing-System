@@ -5,7 +5,7 @@ import com.saksham.Billing.io.RazorpayOrderResponse;
 
 public interface RazorpayService {
 
-    RazorpayOrderResponse createOrder(Double amount, String currency) throws RazorpayException;
+    RazorpayOrderResponse createOrder(long amountInPaise, String currency, String receipt) throws RazorpayException;
 
 
 }
