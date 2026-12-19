@@ -59,13 +59,12 @@ const CartSummary = ({customerName,setCustomerName,mobileNumber,setMobileNumber}
             toast.error("Cart is empty");
             return;
         }
+        // Only WHICH items and HOW MANY are sent. The server reads the prices from the database
+        // and works out subtotal, tax and total itself (the figures on screen are just a preview).
         const orderData = {
             customerName,
             phoneNumber: mobileNumber,
-            cartItems,
-            subtotal: totalAmount,
-            tax,
-            grandTotal,
+            cartItems: cartItems.map((item) => ({ itemId: item.itemId, quantity: item.quantity })),
             paymentMethod : paymentMode.toUpperCase()
         }
         setIsProcessing(true);
@@ -84,8 +83,16 @@ const CartSummary = ({customerName,setCustomerName,mobileNumber,setMobileNumber}
                     await deleteOrderOnFailure(savedData.orderId);
                     return ;
                 }
-                // create razorpay order
-                const razorpayResponse = await createRazorpayOrder({amount: grandTotal , currency:'INR'});
+                // create razorpay order: we only say WHICH order; the server uses the saved total
+                let razorpayResponse;
+                try {
+                    razorpayResponse = await createRazorpayOrder({ orderId: savedData.orderId });
+                } catch (paymentStartError) {
+                    console.error(paymentStartError);
+                    await deleteOrderOnFailure(savedData.orderId);
+                    toast.error("Could not start the payment");
+                    return;
+                }
                 const options = {
                     key: AppConstants.RAZORPAY_KEY_ID,
                     amount: razorpayResponse.data.amount,
@@ -139,15 +146,8 @@ const CartSummary = ({customerName,setCustomerName,mobileNumber,setMobileNumber}
            const paymentResponse = await verifyPayment(paymentData); 
             if(paymentResponse.status === 200){
                 toast.success("payment successful");
-                setOrderDetails({
-                    ...savedOrder,
-                    paymentDetails : {
-                        //checker
-                        razorpayOrderId : PaymentResponse.razorpay_order_id,
-                        razorpayPaymentId : PaymentResponse.razorpay_payment_id,
-                        razorpaySignature : PaymentResponse.razorpay_signature, 
-                    },
-                });
+                // the server's confirmed order, including its payment details
+                setOrderDetails(paymentResponse.data);
             }else{
                 toast.error("payment Processing failed");
             }
