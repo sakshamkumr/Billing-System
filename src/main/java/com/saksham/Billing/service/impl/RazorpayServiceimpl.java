@@ -19,13 +19,13 @@ public class RazorpayServiceimpl implements RazorpayService {
     private String razorpayKeySecret;
 
     @Override
-    public RazorpayOrderResponse createOrder(Double amount, String currency) throws RazorpayException {
+    public RazorpayOrderResponse createOrder(long amountInPaise, String currency, String receipt) throws RazorpayException {
         RazorpayClient razorpayClient = new RazorpayClient(razorpayKeyId, razorpayKeySecret);
 
         JSONObject orderRequest = new JSONObject();
-        orderRequest.put("amount",amount * 100);
+        orderRequest.put("amount", amountInPaise);
         orderRequest.put("currency",currency);
-        orderRequest.put("receipt","order_rcptid " + System.currentTimeMillis());
+        orderRequest.put("receipt", receipt);
         orderRequest.put("payment_capture",1);
         Order order = razorpayClient.orders.create(orderRequest);
         return convertToResponse(order);

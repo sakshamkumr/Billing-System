@@ -10,6 +10,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class PaymentRequest {
 
-    private Double amount;
-    private String currency;
+    // the amount is never sent by the browser: it is read from this order on the server
+    private String orderId;
 }

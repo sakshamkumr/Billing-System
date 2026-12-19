@@ -7,6 +7,10 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
+/**
+ * What the browser may tell the server. Prices, tax and totals are NOT accepted:
+ * the server reads prices from the database and works the totals out itself.
+ */
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -15,10 +19,6 @@ public class OrderRequest {
     private String customerName;
     private String phoneNumber;
     private List<OrderItemRequest> cartItems;
-
-    private Double subtotal;
-    private Double tax;
-    private Double grandTotal;
     private String paymentMethod;
 
 
@@ -28,8 +28,6 @@ public class OrderRequest {
     @Builder
     public static class OrderItemRequest {
         private String itemId;
-        private String name;
-        private Double price;
         private Integer quantity;
 
     }
