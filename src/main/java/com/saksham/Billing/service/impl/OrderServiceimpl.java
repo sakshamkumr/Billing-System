@@ -10,8 +10,10 @@ import com.saksham.Billing.repository.OrderEntityRepository;
 import com.saksham.Billing.service.OrderService;
 import com.saksham.Billing.service.RazorpayService;
 import com.saksham.Billing.util.OrderPricing;
+import com.saksham.Billing.util.OrderStatusRules;
 import com.saksham.Billing.util.RazorpaySignatureVerifier;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -25,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +35,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderServiceimpl implements OrderService {
@@ -49,6 +53,15 @@ public class OrderServiceimpl implements OrderService {
     // Tax as a fraction (0.01 = 1%). Change it with billing.tax-rate in application.properties.
     @Value("${billing.tax-rate:0.01}")
     private BigDecimal taxRate;
+
+    // Paid orders are records of money received: by default even an admin cannot delete them.
+    // Set billing.allow-delete-paid-orders=true only on a test machine.
+    @Value("${billing.allow-delete-paid-orders:false}")
+    private boolean allowDeletePaidOrders;
+
+    // An unpaid UPI order older than this is marked FAILED by the cleanup job
+    @Value("${billing.pending-order-minutes:30}")
+    private int pendingOrderMinutes;
 
     @Override
     @Transactional
@@ -199,6 +212,59 @@ public class OrderServiceimpl implements OrderService {
                 .build();
     }
 
+    // The customer closed the payment window or the payment failed: keep the order as a FAILED record
+    // instead of deleting it. A genuine signed payment can still settle a FAILED order later (verifyPayment),
+    // e.g. when the customer retries inside the Razorpay window.
+    @Override
+    @Transactional
+    public OrderResponse markPaymentFailed(String orderId) {
+        OrderEntity order = orderEntityRepository.findByOrderId(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+        if (!OrderStatusRules.canMarkFailed(statusOf(order))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is already paid");
+        }
+        PaymentDetails paymentDetails = order.getPaymentDetails();
+        if (paymentDetails == null) {
+            paymentDetails = new PaymentDetails();
+            order.setPaymentDetails(paymentDetails);
+        }
+        paymentDetails.setStatus(PaymentDetails.PaymentStatus.FAILED);
+        orderEntityRepository.save(order);
+        return convertToResponse(order);
+    }
+
+    // Called by the scheduled cleanup job: abandoned online payments become FAILED
+    @Override
+    @Transactional
+    public int expireStalePendingOrders() {
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(pendingOrderMinutes);
+        List<OrderEntity> stale = orderEntityRepository.findByPaymentMethodAndPaymentDetails_StatusAndCreatedAtBefore(
+                PaymentMethod.UPI, PaymentDetails.PaymentStatus.PENDING, cutoff);
+        for (OrderEntity order : stale) {
+            order.getPaymentDetails().setStatus(PaymentDetails.PaymentStatus.FAILED);
+        }
+        orderEntityRepository.saveAll(stale);
+        if (!stale.isEmpty()) {
+            log.info("Marked {} unpaid UPI order(s) older than {} minutes as FAILED", stale.size(), pendingOrderMinutes);
+        }
+        return stale.size();
+    }
+
+    private static PaymentDetails.PaymentStatus statusOf(OrderEntity order) {
+        return order.getPaymentDetails() == null ? null : order.getPaymentDetails().getStatus();
+    }
+
+    private static PaymentDetails.PaymentStatus parseStatusFilter(String value) {
+        if (value == null || value.isBlank() || value.trim().equalsIgnoreCase("ALL")) {
+            return null;
+        }
+        try {
+            return PaymentDetails.PaymentStatus.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw badRequest("Status must be ALL, PENDING, COMPLETED or FAILED");
+        }
+    }
+
     private static ResponseStatusException badRequest(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
@@ -219,6 +285,9 @@ public class OrderServiceimpl implements OrderService {
         OrderEntity existingOrder = orderEntityRepository.findByOrderId(orderId)
                 .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
 
+        if (!OrderStatusRules.canDelete(statusOf(existingOrder), allowDeletePaidOrders)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Paid orders cannot be deleted");
+        }
         orderEntityRepository.delete(existingOrder);
     }
 
@@ -232,17 +301,25 @@ public class OrderServiceimpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<OrderResponse> getOrders(int page, int size, String search) {
+    public PageResponse<OrderResponse> getOrders(int page, int size, String search, String status) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         // 'id' is a tie-breaker so orders with the same timestamp never repeat or vanish between pages
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
 
+        PaymentDetails.PaymentStatus statusFilter = parseStatusFilter(status);
+        boolean hasSearch = search != null && !search.isBlank();
+        String pattern = hasSearch ? "%" + search.trim().toLowerCase() + "%" : null;
+
         Page<OrderEntity> result;
-        if (search == null || search.isBlank()) {
+        if (!hasSearch && statusFilter == null) {
             result = orderEntityRepository.findAll(pageable);
+        } else if (!hasSearch) {
+            result = orderEntityRepository.findByPaymentDetails_Status(statusFilter, pageable);
+        } else if (statusFilter == null) {
+            result = orderEntityRepository.search(pattern, pageable);
         } else {
-            result = orderEntityRepository.search("%" + search.trim().toLowerCase() + "%", pageable);
+            result = orderEntityRepository.searchByStatus(pattern, statusFilter, pageable);
         }
 
         return PageResponse.<OrderResponse>builder()
@@ -310,17 +387,17 @@ public class OrderServiceimpl implements OrderService {
 
     @Override
     public Double sumSalesBYDate(LocalDate date) {
-        return orderEntityRepository.sumSalesByDate(date);
+        return orderEntityRepository.sumSalesByDate(date, PaymentDetails.PaymentStatus.COMPLETED);
     }
 
     @Override
     public Long countByOrderDate(LocalDate date) {
-        return orderEntityRepository.countBYOrderDate(date);
+        return orderEntityRepository.countBYOrderDate(date, PaymentDetails.PaymentStatus.COMPLETED);
     }
 
     @Override
     public List<OrderResponse> findRecentOrders() {
-        return orderEntityRepository.findRecentOrder(PageRequest.of(0, 5))
+        return orderEntityRepository.findRecentOrder(PaymentDetails.PaymentStatus.COMPLETED, PageRequest.of(0, 5))
                 .stream()
                 .map(orderEntity -> convertToResponse(orderEntity)) // balanced parentheses
                 .collect(Collectors.toList());

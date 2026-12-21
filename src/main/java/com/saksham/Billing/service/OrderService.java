@@ -17,11 +17,15 @@ public interface OrderService {
 
     List<OrderResponse> getLatestOrders();
 
-    PageResponse<OrderResponse> getOrders(int page, int size, String search);
+    PageResponse<OrderResponse> getOrders(int page, int size, String search, String status);
 
     RazorpayOrderResponse startOnlinePayment(String orderId);
 
     OrderResponse verifyPayment(PaymentVerificationRequest request);
+
+    OrderResponse markPaymentFailed(String orderId);
+
+    int expireStalePendingOrders();
 
     Double sumSalesBYDate(LocalDate date);
 
