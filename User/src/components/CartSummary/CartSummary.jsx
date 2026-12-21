@@ -1,7 +1,7 @@
 import './CartSummary.css';
 import { useContext, useState } from 'react';
 import { AppContext } from '../../context/AppContext.jsx';
-import { createOrder, deleteOrder } from '../../service/OrderService.js';
+import { createOrder, markOrderPaymentFailed } from '../../service/OrderService.js';
 import {createRazorpayOrder, verifyPayment} from '../../service/PaymentService.js';
 import toast from 'react-hot-toast';
 import { AppConstants } from '../../util/constant.js';
@@ -41,12 +41,13 @@ const CartSummary = ({customerName,setCustomerName,mobileNumber,setMobileNumber}
         })
     }
 
-    const deleteOrderOnFailure = async(orderId) => {
+    // An unpaid order is kept as a FAILED record on the server instead of being deleted.
+    // If it turns out to be paid already, the server refuses (409) and nothing changes.
+    const markOrderUnpaid = async(orderId) => {
         try{
-            await deleteOrder(orderId);
+            await markOrderPaymentFailed(orderId);
         } catch(error) {
             console.error(error);
-            toast.error("Something went wrong")
         }
     }
 
@@ -80,7 +81,7 @@ const CartSummary = ({customerName,setCustomerName,mobileNumber,setMobileNumber}
                 const razorpayLoaded = await loadRazorpayScript(paymentMode);
                 if(!razorpayLoaded){
                     toast.error("Unable to load razorpay");
-                    await deleteOrderOnFailure(savedData.orderId);
+                    await markOrderUnpaid(savedData.orderId);
                     return ;
                 }
                 // create razorpay order: we only say WHICH order; the server uses the saved total
@@ -89,7 +90,7 @@ const CartSummary = ({customerName,setCustomerName,mobileNumber,setMobileNumber}
                     razorpayResponse = await createRazorpayOrder({ orderId: savedData.orderId });
                 } catch (paymentStartError) {
                     console.error(paymentStartError);
-                    await deleteOrderOnFailure(savedData.orderId);
+                    await markOrderUnpaid(savedData.orderId);
                     toast.error("Could not start the payment");
                     return;
                 }
@@ -113,7 +114,7 @@ const CartSummary = ({customerName,setCustomerName,mobileNumber,setMobileNumber}
                     },
                     modal : {
                         ondismiss : async () => {
-                            await deleteOrderOnFailure(savedData.orderId);
+                            await markOrderUnpaid(savedData.orderId);
                             toast.error("Payment cancelled");
                         }
                     },
@@ -121,7 +122,7 @@ const CartSummary = ({customerName,setCustomerName,mobileNumber,setMobileNumber}
             
                 const rzp = new window.Razorpay(options);
                 rzp.on("payment.failed" , async (response) => {
-                    await deleteOrderOnFailure(savedData.orderId);
+                    await markOrderUnpaid(savedData.orderId);
                     toast.error("Payment failed");
                     console.error(response.error.description);
                 });
